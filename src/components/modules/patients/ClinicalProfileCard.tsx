@@ -8,7 +8,30 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ClinicalProfileForm } from "@/components/modules/patients/ClinicalProfileForm"
 import { patientsService } from "@/services/patients.service"
-import type { PerfilPaciente } from "@/types/patient"
+import { formatDate } from "@/utils/format"
+import type { CargadaPor, PerfilPaciente } from "@/types/patient"
+
+const CARGADA_POR = { paciente: "Paciente", nutricionista: "Nutricionista" }
+
+/**
+ * Quién cargó el ítem y cuándo. Sin `created_at` (servidor anterior a
+ * KAL-133-05) no hay nada que mostrar: ni autor ni "Invalid Date".
+ */
+function Autoria({
+  item,
+}: {
+  item: { created_at?: string; cargada_por?: CargadaPor }
+}) {
+  if (!item.created_at) return null
+  const fecha = formatDate(item.created_at)
+  return (
+    <span className="text-xs text-muted-foreground">
+      {item.cargada_por
+        ? `${CARGADA_POR[item.cargada_por]} · ${fecha}`
+        : `Origen desconocido · consta desde ${fecha}`}
+    </span>
+  )
+}
 
 /**
  * Perfil clínico del paciente, editable por el profesional.
@@ -238,19 +261,55 @@ export function ClinicalProfileCard({
 
       {(perfil.condiciones_medicas.length > 0 ||
         perfil.restricciones_alimentarias.length > 0) && (
-        <div className="flex flex-wrap gap-1.5 border-t border-border pt-4">
-          {perfil.condiciones_medicas.map((condicion) => (
-            <Badge key={`c-${condicion.nombre}`} variant="secondary">
-              {condicion.nombre}
-              {condicion.detalle ? `: ${condicion.detalle}` : ""}
-            </Badge>
-          ))}
-          {perfil.restricciones_alimentarias.map((restriccion) => (
-            <Badge key={`r-${restriccion.nombre}`} variant="outline">
-              {restriccion.tipo ? `${restriccion.tipo}: ` : ""}
-              {restriccion.nombre}
-            </Badge>
-          ))}
+        <div className="space-y-3 border-t border-border pt-4">
+          {perfil.condiciones_medicas.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">
+                Condiciones médicas
+              </p>
+              <ul
+                aria-label="Condiciones médicas activas"
+                className="space-y-1.5"
+              >
+                {perfil.condiciones_medicas.map((condicion) => (
+                  <li
+                    key={`c-${condicion.id_paciente_condicion}`}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <Badge variant="secondary">
+                      {condicion.nombre}
+                      {condicion.detalle ? `: ${condicion.detalle}` : ""}
+                    </Badge>
+                    <Autoria item={condicion} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {perfil.restricciones_alimentarias.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">
+                Restricciones alimentarias
+              </p>
+              <ul
+                aria-label="Restricciones alimentarias activas"
+                className="space-y-1.5"
+              >
+                {perfil.restricciones_alimentarias.map((restriccion) => (
+                  <li
+                    key={`r-${restriccion.id_paciente_restriccion}`}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <Badge variant="outline">
+                      {restriccion.tipo ? `${restriccion.tipo}: ` : ""}
+                      {restriccion.nombre}
+                    </Badge>
+                    <Autoria item={restriccion} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </Card>

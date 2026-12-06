@@ -51,10 +51,14 @@ export interface CalculoNutricional {
 }
 
 export interface CondicionPerfil {
+  id_paciente_condicion: number
   /** Null cuando es una condición escrita a mano. */
   id_condicion?: number | null
   nombre: string
   detalle: string | null
+  /** Cuándo se cargó; si `cargada_por` es null, desde cuándo consta. */
+  created_at: string
+  cargada_por: CargadaPor
 }
 
 export type TipoRestriccion = "alergia" | "intolerancia" | "aversion"
@@ -64,6 +68,7 @@ export type TipoRestriccion = "alergia" | "intolerancia" | "aversion"
  * ingrediente puntual, uno solo, y por qué lo evita (`tipo`).
  */
 export interface RestriccionPerfil {
+  id_paciente_restriccion: number
   /** Grupo de alimentos; null cuando es un ingrediente puntual. */
   id_restriccion?: number | null
   /** Ingrediente puntual; null cuando es un grupo de alimentos. */
@@ -72,6 +77,9 @@ export interface RestriccionPerfil {
   /** Nombre del grupo o del ingrediente. */
   nombre: string
   detalle: string | null
+  /** Cuándo se cargó; si `cargada_por` es null, desde cuándo consta. */
+  created_at: string
+  cargada_por: CargadaPor
 }
 
 export interface OpcionRegistro {
@@ -173,7 +181,10 @@ export interface PreferenciasPaciente {
   comentarios?: string | null
 }
 
-/** Quién registró una medición u originó un requerimiento; null = sin autor humano. */
+/**
+ * Quién registró una medición, originó un requerimiento o cargó una condición
+ * o restricción; null = sin autor humano conocido.
+ */
 export type CargadaPor = "paciente" | "nutricionista" | null
 
 /** Una medición física activa del paciente (KAL-40). */

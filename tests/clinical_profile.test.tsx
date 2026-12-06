@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ClinicalProfileCard } from "@/components/modules/patients/ClinicalProfileCard"
 import { patientsService } from "@/services/patients.service"
+import { formatDate } from "@/utils/format"
 import type { PerfilPaciente } from "@/types/patient"
 
 vi.mock("@/services/patients.service", () => ({
@@ -42,7 +43,15 @@ function perfil(overrides: Partial<PerfilPaciente> = {}): PerfilPaciente {
     },
     condiciones_medicas: [],
     restricciones_alimentarias: [
-      { id_restriccion: 6, tipo: "aversion", nombre: "Pescado", detalle: null },
+      {
+        id_paciente_restriccion: 31,
+        id_restriccion: 6,
+        tipo: "aversion",
+        nombre: "Pescado",
+        detalle: null,
+        created_at: "2026-10-12T14:05:00Z",
+        cargada_por: "paciente",
+      },
     ],
     onboarding_completado: true,
     ...overrides,
@@ -239,15 +248,32 @@ describe("Perfil clínico editable por el profesional", () => {
       <ClinicalProfileCard
         perfil={perfil({
           condiciones_medicas: [
-            { id_condicion: 2, nombre: "Diabetes", detalle: "tipo 2" },
-            { id_condicion: null, nombre: "Gota", detalle: null },
+            {
+              id_paciente_condicion: 7,
+              id_condicion: 2,
+              nombre: "Diabetes",
+              detalle: "tipo 2",
+              created_at: "2026-10-12T14:05:00Z",
+              cargada_por: "nutricionista",
+            },
+            {
+              id_paciente_condicion: 8,
+              id_condicion: null,
+              nombre: "Gota",
+              detalle: null,
+              created_at: "2026-10-12T14:05:00Z",
+              cargada_por: null,
+            },
           ],
           restricciones_alimentarias: [
             {
+              id_paciente_restriccion: 31,
               id_restriccion: 6,
               tipo: "aversion",
               nombre: "Pescado",
               detalle: null,
+              created_at: "2026-10-12T14:05:00Z",
+              cargada_por: "paciente",
             },
           ],
         })}
@@ -311,11 +337,14 @@ describe("Perfil clínico editable por el profesional", () => {
         perfil={perfil({
           restricciones_alimentarias: [
             {
+              id_paciente_restriccion: 32,
               id_restriccion: null,
               id_ingrediente: 102,
               tipo: "aversion",
               nombre: "Salmón",
               detalle: "crudo",
+              created_at: "2026-10-12T14:05:00Z",
+              cargada_por: "paciente",
             },
           ],
         })}
@@ -494,17 +523,23 @@ describe("Perfil clínico editable por el profesional", () => {
         perfil={perfil({
           restricciones_alimentarias: [
             {
+              id_paciente_restriccion: 31,
               id_restriccion: 6,
               tipo: "aversion",
               nombre: "Pescado",
               detalle: null,
+              created_at: "2026-10-12T14:05:00Z",
+              cargada_por: "paciente",
             },
             {
+              id_paciente_restriccion: 33,
               id_restriccion: null,
               id_ingrediente: 101,
               tipo: "alergia",
               nombre: "Sésamo",
               detalle: null,
+              created_at: "2026-10-12T14:05:00Z",
+              cargada_por: "paciente",
             },
           ],
         })}
@@ -526,5 +561,132 @@ describe("Perfil clínico editable por el profesional", () => {
     expect(cambios.restricciones_alimentarias).toEqual([
       { id_ingrediente: 101, tipo: "alergia" },
     ])
+  })
+})
+
+describe("Autor y fecha de condiciones y restricciones", () => {
+  const CREADA = "2026-10-12T14:05:00Z"
+  const DESDE = "2026-10-05T14:05:00Z"
+
+  const con_autoria = () =>
+    perfil({
+      condiciones_medicas: [
+        {
+          id_paciente_condicion: 7,
+          id_condicion: 2,
+          nombre: "Diabetes",
+          detalle: "tipo 2",
+          created_at: CREADA,
+          cargada_por: "paciente",
+        },
+      ],
+      restricciones_alimentarias: [
+        {
+          id_paciente_restriccion: 31,
+          id_restriccion: 6,
+          tipo: "aversion",
+          nombre: "Pescado",
+          detalle: null,
+          created_at: CREADA,
+          cargada_por: "nutricionista",
+        },
+        {
+          id_paciente_restriccion: 32,
+          id_restriccion: null,
+          id_ingrediente: 101,
+          tipo: "alergia",
+          nombre: "Sésamo",
+          detalle: null,
+          created_at: DESDE,
+          cargada_por: null,
+        },
+      ],
+    })
+
+  it("muestra junto a cada badge quién lo cargó y cuándo", () => {
+    render(<ClinicalProfileCard perfil={con_autoria()} onChange={vi.fn()} />)
+
+    const condiciones = screen.getByRole("list", {
+      name: "Condiciones médicas activas",
+    })
+    const [condicion] = within(condiciones).getAllByRole("listitem")
+    expect(condicion.textContent).toBe(
+      `Diabetes: tipo 2Paciente · ${formatDate(CREADA)}`
+    )
+
+    const restricciones = screen.getByRole("list", {
+      name: "Restricciones alimentarias activas",
+    })
+    const [pescado, sesamo] = within(restricciones).getAllByRole("listitem")
+    expect(pescado.textContent).toBe(
+      `aversion: PescadoNutricionista · ${formatDate(CREADA)}`
+    )
+    expect(sesamo.textContent).toBe(
+      `alergia: SésamoOrigen desconocido · consta desde ${formatDate(DESDE)}`
+    )
+  })
+
+  it("sin created_at (servidor anterior) muestra solo el badge", () => {
+    const anterior = con_autoria()
+    // Un servidor sin KAL-133-05 no manda los dos campos.
+    const sin_autoria = (item: object) => {
+      const { created_at, cargada_por, ...resto } = item as Record<
+        string,
+        unknown
+      >
+      void created_at
+      void cargada_por
+      return resto
+    }
+    render(
+      <ClinicalProfileCard
+        perfil={
+          {
+            ...anterior,
+            condiciones_medicas: anterior.condiciones_medicas.map(sin_autoria),
+            restricciones_alimentarias:
+              anterior.restricciones_alimentarias.map(sin_autoria),
+          } as unknown as PerfilPaciente
+        }
+        onChange={vi.fn()}
+      />
+    )
+
+    const items = screen.getAllByRole("listitem")
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Diabetes: tipo 2",
+      "aversion: Pescado",
+      "alergia: Sésamo",
+    ])
+    expect(screen.queryByText(/Invalid Date/)).toBeNull()
+    expect(screen.queryByText(/Origen desconocido/)).toBeNull()
+  })
+
+  it("con las dos listas vacías no hay ninguna de las dos listas", () => {
+    render(
+      <ClinicalProfileCard
+        perfil={perfil({
+          condiciones_medicas: [],
+          restricciones_alimentarias: [],
+        })}
+        onChange={vi.fn()}
+      />
+    )
+    expect(screen.queryByRole("list")).toBeNull()
+  })
+
+  it("con solo condiciones no aparece el título de restricciones", () => {
+    const completo = con_autoria()
+    render(
+      <ClinicalProfileCard
+        perfil={{ ...completo, restricciones_alimentarias: [] }}
+        onChange={vi.fn()}
+      />
+    )
+    expect(screen.getByText("Condiciones médicas")).toBeTruthy()
+    expect(screen.queryByText("Restricciones alimentarias")).toBeNull()
+    expect(
+      screen.queryByRole("list", { name: "Restricciones alimentarias activas" })
+    ).toBeNull()
   })
 })

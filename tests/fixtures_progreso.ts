@@ -160,10 +160,20 @@ export const REPORTE: ReporteProgreso = {
         tipo: "alergia",
         nombre: "Maní",
         detalle: null,
+        id_paciente_restriccion: 31,
+        created_at: "2026-09-15T13:42:00Z",
+        cargada_por: "paciente",
       },
     ],
     condiciones_medicas: [
-      { id_condicion: 1, nombre: "Diabetes", detalle: "Tipo 2" },
+      {
+        id_condicion: 1,
+        nombre: "Diabetes",
+        detalle: "Tipo 2",
+        id_paciente_condicion: 11,
+        created_at: "2026-09-15T13:42:00Z",
+        cargada_por: "nutricionista",
+      },
     ],
   },
   requerimiento: {
